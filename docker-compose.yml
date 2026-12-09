@@ -4,7 +4,7 @@ services:
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql://lab:lab@db5432/lab
+      DATABASE_URL: postgresql://lab:lab@db:5432/lab
     depends_on:
       db:
         condition: service_healthy
