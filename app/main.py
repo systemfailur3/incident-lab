@@ -24,19 +24,18 @@ def init_db():
 
 @app.get("/health")
 def health():
-    # liveness: the process is up, nothing else
     return {"status": "ok"}
 
+# /health only says the process is alive, /ready also checks the db
 @app.get("/ready")
 def ready(response: Response):
-    # readiness: can we actually talk to the database
     try:
         with psycopg.connect(DB, connect_timeout=2) as conn:
             conn.execute("SELECT 1")
-    except psycopg.OperationalError as e:
+        return {"status": "ready"}
+    except psycopg.OperationalError:
         response.status_code = 503
-        return {"status": "db unavailable", "error": str(e).strip()}
-    return {"status": "ready"}
+        return {"status": "db down"}
 
 @app.get("/orders")
 def get_orders():
