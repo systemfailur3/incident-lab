@@ -10,7 +10,7 @@
       args:
         chdir: "{{ playbook_dir }}/.."
 
-    # app needs a few seconds to connect to the db, so retry
+    # waiting for the app to connect to the db, retry
     - name: wait for /ready
       command: docker compose exec -T app python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"
       args:
