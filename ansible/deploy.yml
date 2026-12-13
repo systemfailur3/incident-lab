@@ -1,0 +1,44 @@
+# Bring the whole stack up and make sure it actually serves traffic.
+# Run from the repo root:  ansible-playbook -i ansible/inventory.ini ansible/deploy.yml
+- name: Deploy incident-lab
+  hosts: lab
+  gather_facts: false
+  vars:
+    project_dir: "{{ playbook_dir }}/.."
+    app_url: http://localhost:8080
+
+  tasks:
+    - name: Docker is installed
+      ansible.builtin.command: docker version --format '{{ "{{" }}.Server.Version{{ "}}" }}'
+      register: docker_version
+      changed_when: false
+
+    - name: Build and start the stack
+      ansible.builtin.command: docker compose up -d --build
+      args:
+        chdir: "{{ project_dir }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreated' in compose_up.stderr"
+
+    - name: Wait until the app is ready (db included)
+      ansible.builtin.command: docker compose exec -T app python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"
+      args:
+        chdir: "{{ project_dir }}"
+      register: ready
+      until: ready.rc == 0
+      retries: 20
+      delay: 3
+      changed_when: false
+
+    - name: Orders endpoint answers 200 through nginx
+      ansible.builtin.uri:
+        url: "{{ app_url }}/orders"
+        status_code: 200
+      register: orders
+      until: orders.status == 200
+      retries: 10
+      delay: 2
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg: "docker {{ docker_version.stdout }} | stack is up, /ready ok, /orders 200"
