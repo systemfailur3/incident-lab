@@ -1,7 +1,7 @@
 import os
 import psycopg
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from pydantic import BaseModel
 from prometheus_fastapi_instrumentator import Instrumentator
 
@@ -22,9 +22,21 @@ def init_db():
             )
         """)
 
-@app.get("/health") 
+@app.get("/health")
 def health():
+    # liveness: the process is up, nothing else
     return {"status": "ok"}
+
+@app.get("/ready")
+def ready(response: Response):
+    # readiness: can we actually talk to the database
+    try:
+        with psycopg.connect(DB, connect_timeout=2) as conn:
+            conn.execute("SELECT 1")
+    except psycopg.OperationalError as e:
+        response.status_code = 503
+        return {"status": "db unavailable", "error": str(e).strip()}
+    return {"status": "ready"}
 
 @app.get("/orders")
 def get_orders():
